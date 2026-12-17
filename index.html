@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>यास्मीन - AI असिस्टेंट</title>
+  <style>
+    body { font-family: sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 16px; }
+    .box { max-width: 520px; margin: auto; background: #1e293b; border-radius: 14px; padding: 18px; }
+    h2 { margin-top: 0; color: #38bdf8; }
+    #chat { height: 300px; overflow-y: auto; background: #0f172a; padding: 12px; border-radius: 10px; margin-bottom: 12px; }
+    .msg { margin: 8px 0; padding: 8px 12px; border-radius: 10px; }
+    .user { background: #2563eb; text-align: right; }
+    .bot { background: #334155; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    input { flex: 1; min-width: 160px; padding: 10px; border-radius: 8px; border: none; }
+    button { padding: 10px 12px; border-radius: 8px; border: none; background: #38bdf8; color: #0f172a; font-weight: bold; }
+    .mic { background: #22c55e; color: #052e16; }
+    a { color: #7dd3fc; display: inline-block; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>यास्मीन AI</h2>
+    <div id="chat"><div class="msg bot">नमस्ते! मैं यास्मीन हूँ। लिखें या माइक से बोलें।</div></div>
+    <div class="row">
+      <input id="inp" type="text" placeholder="यहाँ लिखें या कमांड दें..." />
+      <button class="mic" onclick="startVoice()">माइक</button>
+      <button onclick="sendMsg()">भेजें</button>
+    </div>
+  </div>
+  <script>
+    function startVoice() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        alert("इस ब्राउज़र में वॉयस इनपुट उपलब्ध नहीं है।");
+        return;
+      }
+      const rec = new SpeechRec();
+      rec.lang = "hi-IN";
+      rec.interimResults = false;
+      rec.onresult = (event) => {
+        const spoken = event.results[0][0].transcript;
+        document.getElementById("inp").value = spoken;
+        sendMsg();
+      };
+      rec.start();
+    }
+
+    async function sendMsg() {
+      const inp = document.getElementById("inp");
+      const text = inp.value.trim();
+      if (!text) return;
+      const chat = document.getElementById("chat");
+      chat.innerHTML += `<div class="msg user">${text}</div>`;
+      inp.value = "";
+      const res = await fetch("/ask", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({message: text})
+      });
+      const data = await res.json();
+      let linkHtml = data.url ? `<br><a href="${data.url}" target="_blank">लिंक खोलें</a>` : "";
+      chat.innerHTML += `<div class="msg bot">${data.reply}${linkHtml}</div>`;
+      chat.scrollTop = chat.scrollHeight;
+      if (data.audio_b64) {
+        const audio = new Audio("data:audio/mpeg;base64," + data.audio_b64);
+        audio.play().catch(() => {});
+      }
+    }
+  </script>
+</body>
+</html>
